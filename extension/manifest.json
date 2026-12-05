@@ -35,12 +35,12 @@
   "content_scripts": [
     {
       "matches": ["https://www.linkedin.com/jobs/*"],
-      "js": ["content-scripts/shared.js", "content-scripts/linkedin.js"],
+      "js": ["content-scripts/shared.js", "content-scripts/card.js", "content-scripts/linkedin.js"],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://*.indeed.com/viewjob*", "https://*.indeed.com/jobs*"],
-      "js": ["content-scripts/shared.js", "content-scripts/indeed.js"],
+      "js": ["content-scripts/shared.js", "content-scripts/card.js", "content-scripts/indeed.js"],
       "run_at": "document_idle"
     },
     {
@@ -64,7 +64,7 @@
         "https://www.glassdoor.sg/job-listing/*",
         "https://www.glassdoor.sg/Job/*"
       ],
-      "js": ["content-scripts/shared.js", "content-scripts/glassdoor.js"],
+      "js": ["content-scripts/shared.js", "content-scripts/card.js", "content-scripts/glassdoor.js"],
       "run_at": "document_idle"
     }
   ]

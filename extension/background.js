@@ -304,6 +304,15 @@ async function getValidIdToken() {
 
 // ── Message handling (popup + content scripts talk to the worker via this) ────
 
+// Clear a tab's badge when it starts loading a new page. SPA navigation
+// inside LinkedIn does not fire this; the content script sends
+// JOB_CLEARED for that case.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'loading') {
+    chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+  }
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
     try {
@@ -357,6 +366,22 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           sendResponse({ ok: true, queue: await getQueue() });
           break;
         }
+        case 'JOB_DETECTED':
+        case 'JOB_CLEARED': {
+          // Quiet fallback signal: a "+" on the toolbar icon while a capturable
+          // job is on screen in this tab.
+          const tabId = _sender.tab && _sender.tab.id;
+          if (tabId != null) {
+            if (message.type === 'JOB_DETECTED') {
+              await chrome.action.setBadgeBackgroundColor({ tabId, color: '#534ab7' });
+              await chrome.action.setBadgeText({ tabId, text: '+' });
+            } else {
+              await chrome.action.setBadgeText({ tabId, text: '' });
+            }
+          }
+          sendResponse({ ok: true });
+          break;
+        }        
         case 'ADD_APPLICATION': {
           // Opportunistic flush first - if the queue built up while signed
           // out or offline and connectivity/auth is back, clear it before

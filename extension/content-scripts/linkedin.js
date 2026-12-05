@@ -1,5 +1,5 @@
-// Applytic - LinkedIn adapter (v3.2, popup-triggered flow)
-// Loaded after shared.js on https://www.linkedin.com/jobs/*
+// Applytic - LinkedIn adapter (v3.2 popup flow, hardened in v3.4)
+// Loaded after shared.js and card.js on https://www.linkedin.com/jobs/*
 //
 // LinkedIn's own top-card markup uses fully hashed, build-specific CSS
 // classes (e.g. "fe4f64b5 _90758c2f ...") with zero semantic meaning and no
@@ -8,11 +8,25 @@
 // "{Role} | {Company} in {Location} | LinkedIn" (location segment is
 // sometimes absent). The <title> tag is SEO-load-bearing, so its format
 // survives redesigns that gut the internal DOM.
+//
+// v3.4 changes (auto-prompt makes these matter - the popup only ran on demand,
+// the card runs on every LinkedIn jobs page):
+//   - A job id is now required. A search/list page with nothing selected has
+//     a title like "Software Engineer jobs in India | LinkedIn", which used to
+//     parse as company "LinkedIn". No job id -> no job.
+//   - The company "LinkedIn" itself is rejected.
+//   - The canonical URL is built from the job id, including the currentJobId
+//     query param used on search/collections pages, so different jobs no
+//     longer collapse to one URL (which broke duplicate detection and the
+//     once-per-job prompt key).
+//   - A leading notification count "(3) " is stripped from the title, so the
+//     role (and therefore the job key) does not change when the count does.
 
 (function () {
   function parseTitle() {
     // "LLM Model Developer | Accenture in India | LinkedIn" (confirmed live)
-    const parts = document.title.split('|').map((p) => p.trim());
+    const title = document.title.replace(/^\(\d+\)\s*/, '');
+    const parts = title.split('|').map((p) => p.trim());
     if (parts.length < 2) return { role: '', company: '' };
 
     const role = parts[0];
@@ -35,27 +49,37 @@
     return el ? el.textContent.trim() : '';
   }
 
-  // Normalizes to /jobs/view/{id}/ - the same posting maps to the same URL
-  // whether visited via search results or a direct link.
-  function canonicalUrl() {
-    const match = window.location.pathname.match(/\/jobs\/view\/(\d+)/);
-    if (match) {
-      return `${window.location.origin}/jobs/view/${match[1]}/`;
-    }
-    return window.location.href.split('?')[0];
+  // Job id sources, in order:
+  //   /jobs/view/123456789/            direct link
+  //   /jobs/view/some-title-123456789/ slug form (defensive - id is the trailing digits)
+  //   ?currentJobId=123456789          search / collections pages with a job selected
+  function currentJobId() {
+    const pathMatch = window.location.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d+)/);
+    if (pathMatch) return pathMatch[1];
+    const param = new URLSearchParams(window.location.search).get('currentJobId');
+    return param && /^\d+$/.test(param) ? param : null;
+  }
+
+  function isLinkedInItself(name) {
+    return name.trim().toLowerCase() === 'linkedin';
   }
 
   function getJobData() {
+    const jobId = currentJobId();
+    if (!jobId) return null;
+
     const { role, company: titleCompany } = parseTitle();
     const company = companyFromProfileLink() || titleCompany;
 
-    if (!role || !company) return null;
+    if (!role || !company || isLinkedInItself(company)) return null;
 
     return {
       company,
       role,
       source: 'linkedin',
-      jobDescUrl: canonicalUrl(),
+      // Same /jobs/view/{id}/ shape as before, so already-tracked records
+      // still match for duplicate detection.
+      jobDescUrl: `${window.location.origin}/jobs/view/${jobId}/`,
     };
   }
 
