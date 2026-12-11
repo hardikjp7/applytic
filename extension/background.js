@@ -129,15 +129,9 @@ async function signOut() {
   await clearStoredAuth();
 }
 
-const QUEUE_KEY = 'applytic_pending_queue';
+// ── Offline queue ─────────────────────────────────────────────────────────────
 
-async function queueApplication(payload) {
-  const result = await chrome.storage.local.get(QUEUE_KEY);
-  const queue = result[QUEUE_KEY] || [];
-  queue.push({ ...payload, queuedAt: Date.now() });
-  await chrome.storage.local.set({ [QUEUE_KEY]: queue });
-  return true;
-}
+const QUEUE_KEY = 'applytic_pending_queue';
 
 async function getQueue() {
   const result = await chrome.storage.local.get(QUEUE_KEY);
@@ -146,6 +140,61 @@ async function getQueue() {
 
 async function setQueue(queue) {
   await chrome.storage.local.set({ [QUEUE_KEY]: queue });
+}
+
+// v3.4: every read-modify-write of the queue runs through this lock.
+// Before 1.1.0 nothing serialised queue access, so:
+//   - flushQueue could run twice at once (sign-in flush + an Add's opportunistic
+//     flush) and double-POST the same items;
+//   - flushQueue wrote back `queue.slice(stoppedAt)` from a copy read at its
+//     start, silently erasing anything queued or removed while it was posting.
+// The lock is an in-memory promise chain. That is enough: there is one service
+// worker instance, and the worst a worker restart can do is leave the queue
+// as last persisted (flushQueue persists after every item, see below).
+// Do not call another locked function from inside a locked function - it would
+// wait on itself forever.
+let queueLock = Promise.resolve();
+
+function withQueueLock(fn) {
+  const run = queueLock.then(fn);
+  queueLock = run.then(() => {}, () => {}); // a failure must not wedge the chain
+  return run;
+}
+
+function queueApplication(payload) {
+  return withQueueLock(async () => {
+    const queue = await getQueue();
+    const url = payload.jobDescUrl;
+    // Dedupe by job URL: the same posting queued twice (double click, or
+    // offline add repeated) would create two records on sync.
+    if (url && queue.some((q) => q.jobDescUrl === url)) return false;
+    queue.push({ ...payload, queuedAt: Date.now() });
+    await setQueue(queue);
+    return true;
+  });
+}
+
+// Removes by queuedAt when given (stable even if a flush changed the list
+// since the options page rendered), otherwise by index.
+function removeQueueItem({ index, queuedAt }) {
+  return withQueueLock(async () => {
+    const queue = await getQueue();
+    const updated = queue.filter((item, i) =>
+      queuedAt != null ? item.queuedAt !== queuedAt : i !== index
+    );
+    await setQueue(updated);
+    return updated;
+  });
+}
+
+// ── Date helper ───────────────────────────────────────────────────────────────
+
+// The API stamps dateApplied in UTC when it is omitted, so an early-morning add
+// in a UTC+ timezone landed on the previous day. Send the user's local date.
+function localDateString(ms = Date.now()) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // ── Live API call ──────────────────────────────────────────────────────────
@@ -161,6 +210,10 @@ function toCreateApplicationRequest(payload) {
     status: 'applied',
     source: payload.source,
     jobDescUrl: payload.jobDescUrl,
+    // Stamped when the user clicked Add, not when a queued item finally
+    // syncs. Items queued by 1.0.x have no dateApplied; fall back to the day
+    // they were queued.
+    dateApplied: payload.dateApplied || localDateString(payload.queuedAt),
   };
 }
 
@@ -254,31 +307,30 @@ async function syncApplication(payload) {
   return { ok: false, error: result.error };
 }
 
-// Drains the pending queue against a live token. Best-effort - stops at the
-// first retryable failure (network/auth still down) and leaves the rest
-// queued for next time; non-retryable items are dropped with a console
-// warning rather than stuck retrying forever.
-async function flushQueue() {
-  const idToken = await getValidIdToken();
-  if (!idToken) return;
+// Drains the pending queue against a live token, one item at a time from the
+// front, persisting after EVERY item so a worker restart mid-flush can at worst
+// repeat the single item in flight. Stops at the first retryable failure
+// (network/auth still down) and leaves the rest queued; non-retryable items
+// are dropped with a console warning rather than stuck retrying forever.
+function flushQueue() {
+  return withQueueLock(async () => {
+    const idToken = await getValidIdToken();
+    if (!idToken) return;
 
-  const queue = await getQueue();
-  if (queue.length === 0) return;
+    for (;;) {
+      const queue = await getQueue();
+      if (queue.length === 0) return;
 
-  let stoppedAt = queue.length; // default: everything processed
-  for (let i = 0; i < queue.length; i++) {
-    const result = await postApplication(idToken, queue[i]);
-    if (!result.ok && result.retryable) {
-      // Still can't reach the API - stop here and keep this item plus
-      // everything after it queued for next time.
-      stoppedAt = i;
-      break;
+      const result = await postApplication(idToken, queue[0]);
+      if (!result.ok && result.retryable) return;
+      if (!result.ok) {
+        console.warn('Applytic: dropping un-syncable queued item', queue[0], result.error);
+      } else {
+        applicationsCache = null; // a record landed - duplicate checks must see it
+      }
+      await setQueue(queue.slice(1));
     }
-    if (!result.ok) {
-      console.warn('Applytic: dropping un-syncable queued item', queue[i], result.error);
-    }
-  }
-  await setQueue(queue.slice(stoppedAt));
+  });
 }
 
 // Returns a valid idToken, refreshing first if the stored one is expired
@@ -302,16 +354,17 @@ async function getValidIdToken() {
   }
 }
 
-// ── Message handling (popup + content scripts talk to the worker via this) ────
+// ── Toolbar badge (v3.4) ──────────────────────────────────────────────────────
 
-// Clear a tab's badge when it starts loading a new page. SPA navigation
-// inside LinkedIn does not fire this; the content script sends
-// JOB_CLEARED for that case.
+// Clear a tab's badge when it starts loading a new page. SPA navigation inside
+// LinkedIn does not fire this; the content script sends JOB_CLEARED for that.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'loading') {
     chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
   }
 });
+
+// ── Message handling (popup + content scripts talk to the worker via this) ────
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
@@ -355,9 +408,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           break;
         }
         case 'REMOVE_QUEUE_ITEM': {
-          const queue = await getQueue();
-          const updated = queue.filter((_, i) => i !== message.index);
-          await setQueue(updated);
+          const updated = await removeQueueItem({ index: message.index, queuedAt: message.queuedAt });
           sendResponse({ ok: true, queue: updated });
           break;
         }
@@ -381,13 +432,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           }
           sendResponse({ ok: true });
           break;
-        }        
+        }
         case 'ADD_APPLICATION': {
           // Opportunistic flush first - if the queue built up while signed
           // out or offline and connectivity/auth is back, clear it before
           // adding the new item on top.
           await flushQueue();
-          const result = await syncApplication(message.payload);
+          // Stamp the local date now, at click time (see localDateString).
+          const payload = {
+            ...message.payload,
+            dateApplied: message.payload.dateApplied || localDateString(),
+          };
+          const result = await syncApplication(payload);
           sendResponse(result);
           break;
         }

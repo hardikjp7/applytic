@@ -83,12 +83,12 @@
 
   // ── lifecycle ───────────────────────────────────────────────────────────────
 
-  function ensureRoot() {
+  function ensureRoot(bottom) {
     if (host && host.isConnected) return;
     host = document.createElement('div');
     host.id = HOST_ID;
     host.style.cssText =
-      'all: initial; position: fixed; right: 16px; bottom: 24px; z-index: 2147483647;';
+      `all: initial; position: fixed; right: 16px; bottom: ${bottom}px; z-index: 2147483647;`;
     root = host.attachShadow({ mode: 'open' });
     document.documentElement.appendChild(host);
   }
@@ -244,7 +244,7 @@
   function render() {
     const s = current;
     if (!s) return;
-    ensureRoot();
+    ensureRoot(s.bottom);
 
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -259,10 +259,13 @@
   // ── public API ──────────────────────────────────────────────────────────────
 
   // hooks: { onAdded(), onDismissed() } - shared.js owns the seen-jobs store.
-  function show(job, hooks) {
+  // opts.bottom: distance from the bottom edge in px (default 24). LinkedIn
+  // needs more so the card clears its messaging dock.
+  function show(job, hooks, opts) {
     teardown();
     current = {
-      job, hooks: hooks || {}, view: 'prompt', dup: null, pinned: false, fresh: true,
+      job, hooks: hooks || {}, bottom: (opts && opts.bottom) || 24,
+      view: 'prompt', dup: null, pinned: false, fresh: true,
       queued: false, error: '', collapseTimer: null, doneTimer: null,
     };
     render();

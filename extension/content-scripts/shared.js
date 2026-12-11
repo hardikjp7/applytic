@@ -19,7 +19,11 @@ window.ApplyticContent = (function () {
   const POLL_MS = 1500;
   const SEEN_KEY = 'applytic_seen_jobs';
   const SEEN_CAP = 200;
-  const MODE_KEY = 'promptMode'; // 'always' (default) | 'off'; options UI arrives in Session 2
+  const MODE_KEY = 'promptMode'; // 'always' (default) | 'off'; set on the options page
+
+  // Distance of the card from the bottom edge, per site (default 24px).
+  // LinkedIn's messaging dock sits bottom-right and would sit under the card.
+  const CARD_BOTTOM = { linkedin: 80 };
 
   // After an extension reload/update the old content script keeps running in
   // the page but chrome.runtime.id is gone. Detect that and stop quietly.
@@ -55,7 +59,7 @@ window.ApplyticContent = (function () {
     await chrome.storage.local.set({ [SEEN_KEY]: list });
   }
 
-  function startWatcher(getJobData) {
+  function startWatcher(getJobData, source) {
     const card = window.ApplyticCard;
     if (!card) {
       console.warn('[Applytic] card.js not loaded - auto-prompt disabled');
@@ -108,7 +112,7 @@ window.ApplyticContent = (function () {
         card.show(data, {
           onAdded: () => markSeen(key, 'added'),
           onDismissed: () => markSeen(key, 'dismissed'),
-        });
+        }, { bottom: CARD_BOTTOM[source] });
       } catch (err) {
         console.warn('[Applytic] watcher tick failed', err);
       } finally {
@@ -166,7 +170,7 @@ window.ApplyticContent = (function () {
       return true;
     });
 
-    startWatcher(getJobData);
+    startWatcher(getJobData, source);
   }
 
   return { registerJobDataProvider };

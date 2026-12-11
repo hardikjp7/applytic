@@ -1,10 +1,10 @@
 # Applytic Browser Extension
 
-Add a job to your [Applytic](https://hardikjp7.github.io/applytic) tracker straight from the job posting - no copy and paste.
+Add a job to your [Applytic](https://hardikjp7.com/applytic) tracker straight from the job posting - no copy and paste.
 
-Open a job on LinkedIn, Indeed, or Glassdoor, click the Applytic icon in your toolbar, and hit **Add to Applytic**. The company, role, and link are filled in for you.
+Open a job on LinkedIn, Indeed, or Glassdoor and a small card appears in the corner offering to add it. One click and the company, role, and link are filled in for you. Prefer the toolbar? The popup works too.
 
-**Version:** 1.0.1 | **Works in:** Chrome, Edge, Brave and other Chromium browsers (tested in Brave) | **License:** Apache 2.0
+**Version:** 1.1.0 | **Works in:** Chrome, Edge, Brave and other Chromium browsers (tested in Brave) | **License:** Apache 2.0
 
 ---
 
@@ -40,18 +40,32 @@ Your browser may show a "developer mode extensions" notice now and then. That is
 
 1. Click the Applytic icon and choose **Sign in**. A sign-in window opens - use the same account as the Applytic web app (email or Google).
 2. Open any job posting on a supported site.
-3. Click the Applytic icon. You will see the job's title and company.
-4. Click **Add to Applytic**. The job lands on your board with the status **Applied**, the right source, and a link back to the posting.
+3. A card appears in the bottom-right corner showing the job's title and company. Click **Add to Applytic**. The job lands on your board with the status **Applied**, the right source, today's date (in your local time zone), and a link back to the posting.
 
-The popup shows **Connected** at the top when you're signed in.
+The toolbar popup shows **Connected** at the top when you're signed in.
+
+### The card
+
+- It appears once per job. **Dismiss** (or the x) and it won't come back for that job.
+- If you ignore it, it shrinks to a small **Add to Applytic** pill after a few seconds. Click the pill to bring it back. Hovering over the card keeps it open.
+- Added jobs are remembered too, so you are never prompted twice for the same posting.
+- A **+** badge on the toolbar icon also shows when a job is detected on the current tab.
 
 ### Already tracked?
 
-If the job is already on your board, the popup shows an amber note such as *Already tracked - status: Interview*. Add is never blocked - you can still add it again if you want to.
+If the job is already on your board, the card shows an amber note such as *Already tracked - Interview*, with an **Add anyway** button. Add is never blocked - you can still add it again if you want to. The toolbar popup shows the same note.
+
+### Using the toolbar popup instead
+
+Click the Applytic icon on any job page, or press **Alt+Shift+A**. The popup works exactly as before, whether or not the card is turned on. You can change the shortcut at `chrome://extensions/shortcuts`.
+
+### Turning the card off
+
+Right-click the Applytic icon, choose **Options**, and under **Job prompt** select **Off**. That stops the card and the toolbar badge; the popup keeps working.
 
 ### Signed out or offline?
 
-You can still click Add. The job shows **Queued** and is saved on your device. It syncs automatically the next time you sign in, or the next time you add a job while connected.
+You can still click Add. The job shows **Queued** and is saved on your device. It syncs automatically the next time you sign in, or the next time you add a job while connected. The same job is only queued once.
 
 To check or manage queued jobs, click **Manage** in the popup (it appears when something is waiting), or right-click the extension icon and choose **Options**. There you can:
 - see everything waiting to sync,
@@ -65,24 +79,33 @@ To check or manage queued jobs, click **Manage** in the popup (it appears when s
 | Permission | Why it's needed |
 |---|---|
 | `identity` | Opens the browser's sign-in window for your Applytic account |
-| `storage` | Keeps your sign-in session and the offline queue on your device |
-| `activeTab` | Reads the job posting you are looking at when you open the popup |
-| Access to LinkedIn, Indeed and Glassdoor job pages | The small script that reads the job title and company runs only on these sites |
+| `storage` | Keeps your sign-in session, settings, the seen-jobs list and the offline queue on your device |
+| `activeTab` | Lets the toolbar popup read the job posting on the tab you are looking at |
+| Access to LinkedIn, Indeed and Glassdoor job pages | A small script runs on these pages to detect a job posting, show the card, and read the job title and company |
 | Access to the Applytic API and sign-in service | To add your jobs and check for duplicates |
 
 ---
 
 ## Privacy
 
-- The extension reads the job title, company and link of the posting **only when you open the popup**.
-- That information goes to your Applytic account and nowhere else. There is no analytics and no third-party service.
-- To check for duplicates it fetches your own application list from Applytic.
-- Your sign-in session and any queued jobs are stored locally in your browser. **Sign out** removes the session; queued jobs stay until they sync or you remove them in Options.
+**What changed in 1.1.0:** earlier versions only read a job page when you opened the popup. Version 1.1.0 reads the job title, company and link of supported job pages **automatically as you browse them**, so it can show the card. That reading happens inside your browser; nothing is sent anywhere until you click Add (or Add anyway).
+
+- **What leaves your device:** only the job you choose to add (company, role, link, source and the date you added it), sent to your own Applytic account. There is no analytics and no third-party service.
+- **Duplicate check:** when the card or popup appears and you are signed in, the extension fetches **your own application list** from Applytic and compares it with the job on screen locally. No job data from the page is sent for this check. The list is cached in memory for about a minute.
+- **Stored locally in your browser:** your sign-in session, the prompt on/off setting, the offline queue, and a **seen-jobs list** (up to 200 recent jobs, each stored as the job link plus title so the card is not shown twice). None of this is sent anywhere.
+- **Sign out** removes the session. The seen-jobs list and queued jobs stay until you remove the extension or, for the queue, until they sync or you remove them in Options.
 - To remove everything, remove the extension from your extensions page.
+- If you would rather it never read pages automatically, set **Job prompt** to **Off**. With the prompt off, the extension reads a page only when you open the popup, as in 1.0.
 
 ---
 
 ## Troubleshooting
+
+**The card doesn't appear**
+Check that **Job prompt** isn't set to Off in Options. On search pages, click a job so its details are showing - the card appears for a selected job, not for a list. A job you already added or dismissed won't prompt again. If you just updated the extension, refresh the job page once.
+
+**The card covers something on the page**
+It sits in the bottom-right corner. Dismiss it, or turn the prompt off in Options and use the popup.
 
 **The popup says "Visit a job posting..."**
 Make sure a job is actually open, not just a list. On search pages, click a job so its details appear, then open the popup again. If it still shows nothing, refresh the page once.

@@ -7,6 +7,8 @@ const els = {
   syncNowBtn: document.getElementById('sync-now-btn'),
 };
 
+const promptRadios = document.querySelectorAll('input[name="prompt-mode"]');
+
 async function handleSignIn() {
   const res = await chrome.runtime.sendMessage({ type: 'SIGN_IN' });
   if (!res.ok) {
@@ -46,7 +48,11 @@ function renderQueue(queue) {
     removeBtn.className = 'link-btn';
     removeBtn.textContent = 'Remove';
     removeBtn.addEventListener('click', async () => {
-      const res = await chrome.runtime.sendMessage({ type: 'REMOVE_QUEUE_ITEM', index });
+      // queuedAt identifies the item even if a sync changed the list since
+      // this page rendered; index is kept as the fallback for old items.
+      const res = await chrome.runtime.sendMessage({
+        type: 'REMOVE_QUEUE_ITEM', index, queuedAt: item.queuedAt,
+      });
       if (res && res.ok) renderQueue(res.queue);
     });
 
@@ -71,6 +77,23 @@ els.syncNowBtn.addEventListener('click', async () => {
   if (res && res.ok) renderQueue(res.queue);
 });
 
+// ── Job prompt mode ───────────────────────────────────────────────────────────
+// Stored under the plain key "promptMode" in chrome.storage.local: 'always'
+// (default) or 'off'. Content scripts listen for the change and react at once,
+// so no message to the background worker is needed.
+
+async function loadPromptMode() {
+  const r = await chrome.storage.local.get('promptMode');
+  const mode = r.promptMode === 'off' ? 'off' : 'always';
+  promptRadios.forEach((input) => { input.checked = input.value === mode; });
+}
+
+promptRadios.forEach((input) => {
+  input.addEventListener('change', () => {
+    if (input.checked) chrome.storage.local.set({ promptMode: input.value });
+  });
+});
+
 async function refresh() {
   const [authRes, queueRes] = await Promise.all([
     chrome.runtime.sendMessage({ type: 'GET_AUTH_STATE' }),
@@ -80,4 +103,5 @@ async function refresh() {
   if (queueRes && queueRes.ok) renderQueue(queueRes.queue);
 }
 
+loadPromptMode();
 refresh();
