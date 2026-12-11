@@ -96,6 +96,28 @@ jobs:
           print('OpenAPI spec is valid')
           "
 
+  # ── Job 2c: v3.4 - extension tests ────────────────────────────────────────
+  test-extension:
+    name: Run extension tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: extension-tests/package-lock.json
+
+      - name: Install dependencies
+        run: cd extension-tests && npm ci
+
+      - name: Run extension tests
+        run: cd extension-tests && npm test
+
   # ── Job 3: Deploy backend (CDK) ───────────────────────────────────────────────
   deploy-backend:
     name: Deploy CDK stack

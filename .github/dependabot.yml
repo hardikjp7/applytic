@@ -72,3 +72,21 @@ updates:
       all-github-actions:
         patterns:
           - "*"
+
+  # Extension test dependencies
+  - package-ecosystem: npm
+    directory: /extension-tests
+    schedule:
+      interval: monthly
+      day: monday
+      time: '09:00'
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - chore
+    commit-message:
+      prefix: 'chore(extension)'
+    groups:
+      all-extension-test-dependencies:
+        patterns:
+          - "*"

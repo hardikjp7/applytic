@@ -14,7 +14,8 @@
 //   - A job id is now required. A search/list page with nothing selected has
 //     a title like "Software Engineer jobs in India | LinkedIn", which used to
 //     parse as company "LinkedIn". No job id -> no job.
-//   - The company "LinkedIn" itself is rejected.
+//   - The company "LinkedIn" itself is rejected, and the title must be
+//     job-shaped before the company profile link is consulted.
 //   - The canonical URL is built from the job id, including the currentJobId
 //     query param used on search/collections pages, so different jobs no
 //     longer collapse to one URL (which broke duplicate detection and the
@@ -69,9 +70,14 @@
     if (!jobId) return null;
 
     const { role, company: titleCompany } = parseTitle();
-    const company = companyFromProfileLink() || titleCompany;
+    // The title must itself be job-shaped ("Role | Company ... | LinkedIn").
+    // Checked before the profile link is consulted: a generic list title such
+    // as "Software Engineer jobs in India | LinkedIn" has no company, and the
+    // first /company/ link on that page (sidebar, feed) must not fill the gap.
+    if (!role || !titleCompany || isLinkedInItself(titleCompany)) return null;
 
-    if (!role || !company || isLinkedInItself(company)) return null;
+    const company = companyFromProfileLink() || titleCompany;
+    if (isLinkedInItself(company)) return null;
 
     return {
       company,

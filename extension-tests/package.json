@@ -1,0 +1,13 @@
+{
+  "name": "applytic-extension-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "jsdom tests for the Applytic browser extension. Lives outside extension/ on purpose: node_modules inside an unpacked extension folder breaks Chrome (it rejects directory names starting with an underscore).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}
