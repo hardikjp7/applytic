@@ -2,12 +2,18 @@ import { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useScrollReveal } from './useScrollReveal'
 import { useAuthStatus } from './useAuthStatus'
+import { prefersReducedMotion, isSmallScreen, scrollToId } from './landingUtils'
 
 // Particle canvas animation
 function useParticles(canvasRef: React.RefObject<HTMLCanvasElement>) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    // v3.4: decoration only - skip it for reduced motion and on phones
+    if (prefersReducedMotion() || isSmallScreen()) {
+      canvas.style.display = 'none'
+      return
+    }
     const ctx = canvas.getContext('2d')!
 
     const resize = () => {
@@ -75,7 +81,7 @@ export default function Hero() {
   )
 
   return (
-    <section className="relative min-h-screen flex items-center overflow-hidden pt-24 pb-16">
+    <section className="land-hero relative min-h-screen flex items-center overflow-hidden pt-24 pb-16">
       {/* Particle canvas */}
       <canvas
         ref={canvasRef}
@@ -122,7 +128,7 @@ export default function Hero() {
                 {isAuthenticated ? 'Go to Dashboard' : 'Get Started Free'}
               </button>
               <button
-                onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => scrollToId('how-it-works')}
                 className="px-7 py-3.5 rounded-xl font-medium text-gray-300 text-sm border border-white/10 hover:border-indigo-500/40 hover:text-white transition-all flex items-center gap-2"
                 style={{ background: 'rgba(255,255,255,0.03)' }}
               >

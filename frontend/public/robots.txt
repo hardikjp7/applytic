@@ -9,4 +9,4 @@ Disallow: /coach
 Disallow: /resumes
 Disallow: /auth/
 
-Sitemap: https://hardikjp7.github.io/applytic/sitemap.xml
+Sitemap: https://hardikjp7.com/applytic/sitemap.xml

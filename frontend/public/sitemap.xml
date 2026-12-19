@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- v2.3: trimmed to public landing page only.
-       App routes (/dashboard, /board, etc.) require auth and are excluded. -->
+  <!-- Public landing page only. App routes (/dashboard, /board, etc.) require
+       auth and are excluded. Canonical host is hardikjp7.com/applytic. -->
   <url>
-    <loc>https://hardikjp7.github.io/applytic</loc>
-    <lastmod>2026-08-30</lastmod>
+    <loc>https://hardikjp7.com/applytic/</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>

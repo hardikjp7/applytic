@@ -11,6 +11,7 @@ import About from '../components/landing/About'
 import FAQ from '../components/landing/FAQ'
 import CTABand from '../components/landing/CTABand'
 import Footer from '../components/landing/Footer'
+import { useAnnouncement } from '../components/landing/useAnnouncement'
 
 const SCROLL_KEY = 'applytic-landing-scroll'
 
@@ -21,6 +22,10 @@ export default function Landing() {
   // at the top, even if a stale scroll value is still sitting in storage.
   const navigationType = useNavigationType()
   const hasRestoredRef = useRef(false)
+
+  // v3.4: the announcement bar state lives here (not in Navbar) because the
+  // page root also needs it: .land-has-bar makes room for the bar above the hero.
+  const announcement = useAnnouncement()
 
   // v3.1 fix: persist scroll position continuously via a scroll listener
   // instead of snapshotting it in an effect-cleanup on unmount. Cleanup
@@ -63,7 +68,7 @@ export default function Landing() {
 
   return (
     <div
-      className="land-page land-noise relative"
+      className={`land-page land-noise relative${announcement.visible ? ' land-has-bar' : ''}`}
       style={{
         background: '#0a0a0f',
         color: '#f9fafb',
@@ -71,7 +76,7 @@ export default function Landing() {
         fontFamily: 'DM Sans, system-ui, sans-serif',
       }}
     >
-      <Navbar />
+      <Navbar announcement={announcement} />
       <Hero />
       <LogoMarquee />
       <FeatureShowcase />
