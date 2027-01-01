@@ -24,8 +24,10 @@ export default {
         brand: {
           50:  '#eeedfe',
           100: '#cecbf6',
+          300: '#a9a4ea',   // v3.4: was missing - dark:text-brand-300 silently fell back to brand-800 (1.7:1 contrast)
           400: '#7f77dd',
           600: '#534ab7',
+          700: '#463ea0',   // v3.4: was missing - text-brand-700 rendered as the default text colour
           800: '#3c3489',
         },
       },

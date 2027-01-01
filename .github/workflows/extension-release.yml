@@ -1,9 +1,13 @@
 name: Extension release
 
-# Push a tag like ext-v1.1.0 to build applytic-extension.zip and attach it to a
-# GitHub release. The tag must match the version in extension/manifest.json.
+# Push a tag like ext-v1.1.0 to build the extension zips and attach them to a GitHub release.
+# The tag must match the version in extension/manifest.json.
 #
 #   git tag ext-v1.1.0 && git push origin ext-v1.1.0
+#
+# Two zips come out (see scripts/package_extension.py):
+#   applytic-extension.zip        manual install + the stable download link on the landing page
+#   applytic-extension-store.zip  the same files without `key`, for upload to the Chrome Web Store
 
 on:
   push:
@@ -19,7 +23,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build and publish extension zip
+    name: Build and publish extension zips
     runs-on: ubuntu-latest
 
     steps:
@@ -51,36 +55,29 @@ jobs:
           fi
           echo "version=$MANIFEST_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Build zip
-        run: |
-          # Files at the zip root so manifest.json is directly inside the
-          # folder the user extracts to.
-          cd extension
-          zip -r ../applytic-extension.zip . -x '*.DS_Store'
+      - name: Build zips
+        # The script verifies its own output: manifest.json at the zip root, `key` present in the
+        # manual zip and absent from the store zip, no dev files, version matches.
+        run: python3 scripts/package_extension.py
 
-      - name: Verify zip contents
+      - name: List zip contents
         run: |
-          unzip -l applytic-extension.zip
-          unzip -l applytic-extension.zip | grep -q ' manifest.json$' \
-            || { echo "::error::manifest.json is not at the zip root"; exit 1; }
-          if unzip -l applytic-extension.zip | grep -E 'node_modules|\.test\.|package\.json'; then
-            echo "::error::dev files leaked into the zip"
-            exit 1
-          fi
+          unzip -l dist/applytic-extension.zip
+          unzip -l dist/applytic-extension-store.zip | tail -3
 
       - name: Create or update release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          NOTES="Applytic browser extension ${VERSION}. Download applytic-extension.zip and follow the install steps in extension/README.md (Chrome, Edge and Brave, Developer mode)."
+          NOTES="Applytic browser extension ${VERSION}. Download applytic-extension.zip and follow the install steps in extension/README.md (Chrome, Edge and Brave, Developer mode). applytic-extension-store.zip is the same build without the manifest key, for Chrome Web Store upload."
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            # Re-run of the same tag: replace the asset instead of failing.
-            gh release upload "$GITHUB_REF_NAME" applytic-extension.zip --clobber
+            # Re-run of the same tag: replace the assets instead of failing.
+            gh release upload "$GITHUB_REF_NAME" dist/applytic-extension.zip dist/applytic-extension-store.zip --clobber
           else
             # --latest keeps releases/latest/download/applytic-extension.zip
             # (the link in the README and on the landing page) pointing here.
-            gh release create "$GITHUB_REF_NAME" applytic-extension.zip \
+            gh release create "$GITHUB_REF_NAME" dist/applytic-extension.zip dist/applytic-extension-store.zip \
               --title "Applytic extension ${VERSION}" \
               --notes "$NOTES" \
               --generate-notes \

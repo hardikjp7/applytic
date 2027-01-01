@@ -114,7 +114,7 @@ Make sure a job is actually open, not just a list. On search pages, click a job 
 LinkedIn, Indeed and Glassdoor change their pages from time to time, which can break reading the job details. Please [open an issue](https://github.com/hardikjp7/applytic/issues) with the site and the link to the posting.
 
 **The sign-in window closes without signing me in**
-Try again and finish the sign-in in the same window. If it keeps failing, check that the extension ID on your extensions page is `eghmfcibiaehpeaekkpnogbfbnelfakj`. A different ID means the folder was altered and sign-in will not work.
+Try again and finish the sign-in in the same window. If it keeps failing, check that the extension ID on your extensions page is `fgmjgnncbdddpnaghpekhdkfkacnbghf` (installs from the earlier 1.0 zip show `eghmfcibiaehpeaekkpnogbfbnelfakj`; both are accepted). Any other ID means the folder was altered and sign-in will not work.
 
 **It says Queued, not Added**
 You are signed out or offline. Sign in and the job syncs by itself, or use **Sync now** in Options.
@@ -139,7 +139,7 @@ You stay signed in across updates.
 If you run your own Applytic backend, the extension needs three things changed:
 
 1. In `background.js`, set `COGNITO_DOMAIN`, `CLIENT_ID` and `API_BASE` to your deployment, and update `host_permissions` in `manifest.json` to match.
-2. The extension ID is fixed by the `key` field in `manifest.json` (`eghmfcibiaehpeaekkpnogbfbnelfakj`). Register `https://eghmfcibiaehpeaekkpnogbfbnelfakj.chromiumapp.org/` as a callback URL on your Cognito app client.
-3. Add `chrome-extension://eghmfcibiaehpeaekkpnogbfbnelfakj` to your API's CORS allowed origins, then deploy.
+2. The extension ID is fixed by the `key` field in `manifest.json` (`fgmjgnncbdddpnaghpekhdkfkacnbghf`, the same ID as the Chrome Web Store listing). Register `https://fgmjgnncbdddpnaghpekhdkfkacnbghf.chromiumapp.org/` as a callback URL on your Cognito app client.
+3. Add `chrome-extension://fgmjgnncbdddpnaghpekhdkfkacnbghf` to your API's CORS allowed origins, then deploy.
 
 Source and issues: [github.com/hardikjp7/applytic](https://github.com/hardikjp7/applytic)

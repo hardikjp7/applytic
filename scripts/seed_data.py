@@ -157,28 +157,38 @@ APPLICATIONS = [
          path=[(A, 0), (R, 35)], exp=130000),
 ]
 
+# (question, talking-point answer). An answer is only ever stored next to the question it belongs to.
 ML_QUESTIONS = [
-    "Walk me through how you would evaluate a model before shipping it to production.",
-    "How do you detect and handle data drift after deployment?",
-    "Explain the bias-variance trade-off with an example from your own work.",
-    "Design a system that serves model predictions at low latency and high throughput.",
+    ("Walk me through how you would evaluate a model before shipping it to production.",
+     "Offline metrics on a held-out set, slice analysis for weak segments, then a shadow run and a small canary before full rollout."),
+    ("How do you detect and handle data drift after deployment?",
+     "Compare live input and prediction distributions to the training baseline, alert on thresholds, retrain or roll back on a schedule."),
+    ("Explain the bias-variance trade-off with an example from your own work.",
+     "A deeper ranking model cut bias but overfit; regularisation plus more labelled data brought validation back in line."),
+    ("Design a system that serves model predictions at low latency and high throughput.",
+     "Feature cache, batched inference behind autoscaling, a p99 latency budget, and a cheaper fallback model on timeout."),
 ]
 GENERAL_QUESTIONS = [
-    "Tell me about a time you debugged a production issue under pressure.",
-    "Describe a technical decision you disagreed with and how you handled it.",
-    "How do you approach designing a system that needs to scale 10x?",
-    "Tell me about a project you owned end to end. What would you change?",
-    "How do you prioritise when several things are urgent?",
-    "Why are you interested in joining {company}?",
-    "What do you know about {company}'s product and customers?",
-    "Where do you want to grow over the next few years?",
-]
-SAMPLE_ANSWERS = [
-    "Lead with the incident, then the root cause, then what we changed so it cannot recur.",
-    "Situation, the decision I owned, the trade-off, and the measured result.",
-    "Start from requirements and failure modes, then partitioning and caching, then cost.",
-    "Own the problem statement first; show the metric that moved and by how much.",
-    "Name the constraint, the options I weighed, what I chose and why.",
+    ("Tell me about a time you debugged a production issue under pressure.",
+     "Lead with the incident, then the root cause, then what we changed so it cannot recur."),
+    ("Describe a technical decision you disagreed with and how you handled it.",
+     "State the concern with data, propose a small experiment, then commit to the outcome either way."),
+    ("How do you approach designing a system that needs to scale 10x?",
+     "Start from requirements and failure modes, then partitioning and caching, then cost."),
+    ("Tell me about a project you owned end to end. What would you change?",
+     "Own the problem statement first; show the metric that moved and by how much."),
+    ("How do you prioritise when several things are urgent?",
+     "Rank by user impact and reversibility, say no early, and make the trade-off visible to stakeholders."),
+    ("Why are you interested in joining {company}?",
+     "Tie the team's problem to work I have shipped, then name one thing I want to learn there."),
+    ("What do you know about {company}'s product and customers?",
+     "Who pays, what job it does for them, and where I think the next constraint will be."),
+    ("Where do you want to grow over the next few years?",
+     "Deeper ownership of production ML systems, then mentoring and technical direction."),
+    ("Tell me about a time you had to learn something quickly.",
+     "Time-box the learning, build a thin vertical slice first, then ask for review early."),
+    ("Describe a time you gave or received difficult feedback.",
+     "Be specific and kind, focus on the behaviour and its impact, and agree a concrete next step."),
 ]
 
 
@@ -229,13 +239,14 @@ def slug(name):
 def make_questions(app_id, spec):
     prep = spec["prep"]
     pool = (ML_QUESTIONS if prep["ml"] else []) + GENERAL_QUESTIONS
-    texts = [t.format(company=spec["co"]) for t in pool][:10]
     qs = []
-    for n, text in enumerate(texts):
-        practiced = n < prep["practiced"]
-        answer = SAMPLE_ANSWERS[n % len(SAMPLE_ANSWERS)] if n < prep["answers"] else ""
-        qs.append({"id": str(uuid.uuid5(NS, f"{app_id}:q:{n}")), "text": text,
-                   "practiced": practiced, "answer": answer})
+    for n, (text, answer) in enumerate(pool[:10]):
+        qs.append({
+            "id": str(uuid.uuid5(NS, f"{app_id}:q:{n}")),
+            "text": text.format(company=spec["co"]),
+            "practiced": n < prep["practiced"],
+            "answer": answer if n < prep["answers"] else "",
+        })
     return qs
 
 

@@ -19,6 +19,11 @@ const STATUS_HISTORY_COLORS: Record<string, string> = {
   rejected:  '#e24b4a',
 }
 
+// v3.4: funnel stages and the status donut used COLORS[i] (colour by position), which made
+// Offer red and Applied purple in the funnel and Applied red in the donut. They now use the
+// same status colours as the history chart above.
+const STATUS_COLOR: Record<string, string> = { ...STATUS_HISTORY_COLORS, withdrawn: '#9ca3af' }
+
 const card = 'bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl'
 
 // v3.3.0: below this many responses a median is noise, so show a placeholder
@@ -259,8 +264,8 @@ export default function AnalyticsDashboard() {
                   ]}
                 />
                 <Bar dataKey="count" radius={[4, 4, 0, 0]} label={<FunnelLabel />}>
-                  {funnelData.map((_, i) => (
-                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  {funnelData.map((d) => (
+                    <Cell key={d.stage} fill={STATUS_COLOR[d.stage.toLowerCase()] ?? COLORS[0]} />
                   ))}
                 </Bar>
               </BarChart>
@@ -339,8 +344,8 @@ export default function AnalyticsDashboard() {
                   )
                 }}
               >
-                {statusData.map((_, i) => (
-                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                {statusData.map((d) => (
+                  <Cell key={d.name} fill={STATUS_COLOR[d.name] ?? COLORS[0]} />
                 ))}
               </Pie>
               <Legend
